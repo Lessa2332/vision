@@ -1,12 +1,80 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SmartLessa Vision v2.0</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>FaceGym AI - Тренажер</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.js" crossorigin="anonymous"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; background: #f0f2f5; }
+        #video-container { position: relative; width: 640px; margin: auto; }
+        video, canvas { position: absolute; left: 0; top: 0; width: 640px; height: 480px; }
+        #progress-bar { width: 300px; height: 20px; background: #ccc; margin: 20px auto; border-radius: 10px; overflow: hidden; }
+        #progress { height: 100%; width: 0%; background: #4caf50; transition: width 0.2s; }
+    </style>
+</head>
+<body>
+
+<h1>Тренування: Колова м'яз рота</h1>
+<p>Зробіть губи "трубочкою" і утримуйте 5 секунд!</p>
+
+<div id="video-container">
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="output-canvas"></canvas>
+</div>
+
+<div style="margin-top: 500px;">
+    <div id="progress-bar"><div id="progress"></div></div>
+    <p id="status">Статус: Почніть вправу</p>
+</div>
+
+<script>
+    let faceLandmarker;
+    let progress = 0;
+
+    async function init() {
+        const { FaceLandmarker, FilesetResolver } = vision;
+        const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
+        faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
+            baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task" },
+            numFaces: 1
+        });
+
+        const video = document.getElementById('webcam');
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+        video.addEventListener('loadeddata', predict);
+    }
+
+    function predict() {
+        const video = document.getElementById('webcam');
+        const results = faceLandmarker.detectForVideo(video, performance.now());
+
+        if (results.faceLandmarks && results.faceLandmarks.length > 0) {
+            const landmarks = results.faceLandmarks[0];
+            // Індекси 13 (верхня губа) та 14 (нижня губа)
+            const dist = Math.abs(landmarks[13].y - landmarks[14].y);
+
+            // Якщо відстань маленька (губи стиснуті/витягнуті)
+            if (dist < 0.015) {
+                progress += 2; // Збільшуємо прогрес
+                document.getElementById('status').innerText = "Супер! Тримай!";
+            } else {
+                progress = Math.max(0, progress - 1); // Скидаємо, якщо розслабився
+                document.getElementById('status').innerText = "Спробуй ще, витягни губи!";
+            }
+
+            document.getElementById('progress').style.width = progress + "%";
+            
+            if (progress >= 100) {
+                alert("Молодець! Вправу виконано!");
+                progress = 0;
+            }
+        }
+        requestAnimationFrame(predict);
+    }
+
+    init();
+</script>
+
+</body>
 </html>
